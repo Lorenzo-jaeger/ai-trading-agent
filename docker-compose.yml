@@ -1,0 +1,51 @@
+services:
+  app:
+    build: .
+    container_name: trading_agent
+    restart: always
+    env_file:
+      - .env
+    network_mode: host          # usa rede do host — acesso direto à internet
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./logs:/app/logs
+
+  db:
+    image: postgres:15-alpine
+    container_name: trading_db
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER:-trading}
+      POSTGRES_PASSWORD: ${DB_PASS:-trading123}
+      POSTGRES_DB: ${DB_NAME:-trading}
+    ports:
+      - "127.0.0.1:5435:5432"   # acessível em localhost:5435
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-trading}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: trading_redis
+    restart: always
+    ports:
+      - "127.0.0.1:6381:6379"   # acessível em localhost:6381
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+  redis_data:
